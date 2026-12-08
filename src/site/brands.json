@@ -1,0 +1,146 @@
+[
+  {
+    "id": "yikyak",
+    "name": "Yik Yak",
+    "color": "#0DD5B2",
+    "color2": "#C0FF2D",
+    "splat": [
+      "YIK",
+      "YAK"
+    ]
+  },
+  {
+    "id": "bestfriends",
+    "name": "The Best Friends App",
+    "color": "#0A1013",
+    "color2": "#00A3FF",
+    "splat": [
+      "BEST",
+      "FRIENDS"
+    ]
+  },
+  {
+    "id": "dumpy",
+    "name": "Dumpy",
+    "color": "#6D3B00",
+    "color2": "#58C5FF",
+    "splat": [
+      "DUMPY"
+    ]
+  },
+  {
+    "id": "peanut",
+    "name": "Peanut Gallery",
+    "color": "#4392FF",
+    "color2": "#FF0C0C",
+    "splat": [
+      "PEANUT",
+      "GALLERY"
+    ]
+  },
+  {
+    "id": "lotl",
+    "name": "Lab of the Lost",
+    "color": "#76481E",
+    "color2": "#FF6B36",
+    "splat": [
+      "LAB OF",
+      "THE LOST"
+    ]
+  },
+  {
+    "id": "mustard",
+    "name": "Pass the Mustard",
+    "color": "#FFD815",
+    "color2": "#4A49FE",
+    "splat": [
+      "PASS THE",
+      "MUSTARD"
+    ]
+  },
+  {
+    "id": "lilminersruin",
+    "name": "Lil Miner's Ruin",
+    "color": "#E8603F",
+    "color2": "#FFC51C",
+    "splat": [
+      "LIL MINER'S RUIN"
+    ]
+  },
+  {
+    "id": "mrmoltysmansion",
+    "name": "Mr. Molty's Mansion",
+    "color": "#4A2F9E",
+    "color2": "#FFB34A",
+    "splat": [
+      "MR. MOLTY'S",
+      "MANSION"
+    ]
+  },
+  {
+    "id": "trackagoat",
+    "name": "Trackagoat",
+    "color": "#CD792D",
+    "color2": "#4B2A15",
+    "splat": [
+      "TRACKAGOAT"
+    ]
+  },
+  {
+    "id": "tacoboytees",
+    "name": "TacoBoyTees",
+    "color": "#000000",
+    "color2": "#00bfff",
+    "splat": [
+      "TACO BOY",
+      "TEES"
+    ]
+  },
+  {
+    "id": "southland",
+    "name": "Southland Cotton",
+    "color": "#000000",
+    "color2": "#3C61EA",
+    "splat": [
+      "SOUTHLAND",
+      "COTTON"
+    ]
+  },
+  {
+    "id": "social",
+    "name": "Social Creator",
+    "color": "#4977FA",
+    "color2": "#242424",
+    "splat": [
+      "SOCIAL",
+      "CREATOR"
+    ]
+  },
+  {
+    "id": "new-brand",
+    "name": "CribWiz",
+    "color": "#6C4DF4",
+    "color2": "#FFC700",
+    "splat": [
+      "CRIBWIZ"
+    ]
+  },
+  {
+    "id": "ridl",
+    "name": "Ridl",
+    "color": "#4977FF",
+    "color2": "#303B44",
+    "splat": [
+      "RIDL"
+    ]
+  },
+  {
+    "id": "new-brand-4",
+    "name": "Gipgle",
+    "color": "#399E3D",
+    "color2": "#FFB200",
+    "splat": [
+      "GIPGLE"
+    ]
+  }
+]

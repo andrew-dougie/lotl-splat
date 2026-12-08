@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>LOTL Splat: against the site's own code</title>
+<!--
+  The plugin's renderer beside the site's own (dev/compare.ts). Build it with
+  `npm run compare` (it needs a lotl-web checkout), serve this folder with
+  `npm run dev` and open http://localhost:5199/dev/compare.html.
+-->
+<style>
+  body { margin: 16px; font: 12px/1.4 -apple-system, sans-serif; background: #fafafa; }
+  pre { background: #1e1e1e; color: #d7ffd0; padding: 10px; white-space: pre-wrap; }
+  figure { margin: 16px 0; }
+  figure canvas { display: block; margin: 6px 0; border: 1px solid #ddd; background: #fff; }
+</style>
+</head>
+<body>
+<pre id="out"></pre>
+<div id="figs"></div>
+<script type="module" src="../dist/compare.js"></script>
+</body>
+</html>

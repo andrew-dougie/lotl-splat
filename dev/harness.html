@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>LOTL Splat: harness</title>
+<!--
+  The built plugin with a small stand-in for Figma, to try it in a browser:
+  dist/code.js runs here against a mock `figma`, and dist/ui.html runs in an
+  iframe beside it, the two talking as they do inside Figma. Inserted splats
+  show on the "canvas" at their size in points.
+
+  `npm run build`, then `npm run dev` and open
+  http://localhost:5199/dev/harness.html.
+-->
+<style>
+  body { margin: 0; display: grid; grid-template-columns: auto 1fr; height: 100vh; font: 12px/1.4 -apple-system, sans-serif; background: #e5e5e5; }
+  #panel { border: 0; background: #fff; box-shadow: 0 0 0 1px #ccc; }
+  #side { display: flex; flex-direction: column; overflow: hidden; }
+  #bar { display: flex; gap: 6px; align-items: center; padding: 8px; background: #2c2c2c; color: #eee; flex-wrap: wrap; }
+  #bar button { font: inherit; padding: 4px 8px; border-radius: 5px; border: 1px solid #555; background: #3a3a3a; color: #eee; }
+  #bar .sel { margin-left: auto; color: #aaa; }
+  #canvas { flex: 1; overflow: auto; padding: 24px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 24px; background: #f0f0f0; }
+  #canvas figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+  #canvas figure.selected .frame { outline: 2px solid #0d99ff; }
+  #canvas .frame { background: #fff; background-image: linear-gradient(45deg, #ddd 25%, transparent 25%), linear-gradient(-45deg, #ddd 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ddd 75%), linear-gradient(-45deg, transparent 75%, #ddd 75%); background-size: 12px 12px; background-position: 0 0, 0 6px, 6px -6px, -6px 0; }
+  #canvas img { display: block; }
+  #canvas figcaption { color: #555; }
+  #text { padding: 8px 12px; border: 1px dashed #999; background: #fff; font: 700 20px/1.2 -apple-system, sans-serif; white-space: pre; }
+  #text.selected { outline: 2px solid #0d99ff; }
+  #log { max-height: 120px; overflow: auto; padding: 6px 8px; background: #1e1e1e; color: #9dff8a; font: 11px/1.4 ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<iframe id="panel" title="Plugin panel"></iframe>
+<div id="side">
+  <div id="bar">
+    <button id="selText">Select the text layer</button>
+    <button id="editText">Change its words</button>
+    <button id="selNone">Select nothing</button>
+    <button id="selSplat">Select the last splat</button>
+    <span class="sel" id="selInfo"></span>
+  </div>
+  <div id="canvas"><div id="text" title="A text layer">LAB OF
+THE LOST</div></div>
+  <div id="log"></div>
+</div>
+<script>
+  const panel = document.getElementById('panel')
+  const canvas = document.getElementById('canvas')
+  const textEl = document.getElementById('text')
+  const log = (...a) => {
+    const line = document.createElement('div')
+    line.textContent = a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')
+    document.getElementById('log').prepend(line)
+    console.log('[figma]', ...a)
+  }
+
+  // ---- a little of Figma's plugin API ----
+  let ids = 1
+  const nodes = []
+  const images = new Map()
+  const store = {}
+  const handlers = {}
+  let selection = []
+  const textNode = {
+    id: 'text-1', type: 'TEXT', name: 'Heading', get characters() { return textEl.textContent },
+    get absoluteBoundingBox() { return { x: 0, y: 0, width: 200, height: 60 } },
+  }
+  function setSelection(nodesSelected) {
+    selection = nodesSelected
+    textEl.classList.toggle('selected', selection.includes(textNode))
+    for (const n of nodes) n.figure.classList.toggle('selected', selection.includes(n))
+    document.getElementById('selInfo').textContent = selection.length ? `selected: ${selection.map((n) => n.name).join(', ')}` : 'nothing selected'
+    handlers.selectionchange?.()
+  }
+  function makeFrame() {
+    const figure = document.createElement('figure')
+    const frame = document.createElement('div')
+    frame.className = 'frame'
+    const img = document.createElement('img')
+    const caption = document.createElement('figcaption')
+    frame.append(img)
+    figure.append(frame, caption)
+    figure.addEventListener('click', () => setSelection([node]))
+    const data = {}
+    const node = {
+      id: `frame-${ids++}`, type: 'FRAME', name: 'Frame', x: 0, y: 0, width: 100, height: 100, clipsContent: false, figure,
+      _fills: [],
+      get fills() { return this._fills },
+      set fills(v) {
+        this._fills = v
+        const paint = v[0]
+        if (paint?.type === 'IMAGE') {
+          const bytes = images.get(paint.imageHash)
+          img.src = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }))
+        }
+        this._sync()
+      },
+      resize(w, h) { this.width = w; this.height = h; this._sync() },
+      setPluginData(k, v) { data[k] = v },
+      getPluginData(k) { return data[k] ?? '' },
+      get absoluteBoundingBox() { return { x: this.x, y: this.y, width: this.width, height: this.height } },
+      _sync() {
+        img.style.width = `${this.width}px`
+        img.style.height = `${this.height}px`
+        caption.textContent = `${this.name} · ${this.width.toFixed(1)} × ${this.height.toFixed(1)} pt`
+      },
+    }
+    return node
+  }
+  window.figma = {
+    showUI(_html, opts) {
+      panel.style.width = `${opts.width}px`
+      panel.style.height = `${opts.height}px`
+      log('showUI', opts)
+    },
+    ui: {
+      postMessage(msg) { panel.contentWindow.postMessage({ pluginMessage: msg }, '*') },
+      onmessage: null,
+    },
+    currentPage: {
+      get selection() { return selection },
+      set selection(v) { setSelection(v) },
+      appendChild(n) { nodes.push(n); canvas.append(n.figure); n._sync() },
+    },
+    createImage(bytes) {
+      if (!(bytes instanceof Uint8Array)) throw new Error('createImage wants a Uint8Array')
+      const sig = Array.from(bytes.slice(0, 8)).join()
+      if (sig !== '137,80,78,71,13,10,26,10') throw new Error('not a PNG')
+      const hash = `img-${images.size + 1}`
+      images.set(hash, bytes)
+      log('createImage', `${bytes.length} bytes`, hash)
+      return { hash }
+    },
+    createFrame() { return makeFrame() },
+    viewport: { center: { x: 0, y: 0 }, bounds: { x: -2000, y: -2000, width: 4000, height: 4000 }, scrollAndZoomIntoView() { log('scrollAndZoomIntoView') } },
+    notify(text, opts) { log('notify', text, opts?.error ? '(error)' : '') },
+    clientStorage: {
+      async getAsync(k) { return store[k] },
+      async setAsync(k, v) { store[k] = v },
+    },
+    async getNodeByIdAsync(id) { return nodes.find((n) => n.id === id) ?? null },
+    on(event, cb) { handlers[event] = cb },
+  }
+  window.__html__ = '<!-- the panel loads from dist/ui.html here -->'
+
+  // the panel's messages to Figma's side
+  window.addEventListener('message', (e) => {
+    if (e.source !== panel.contentWindow || !e.data?.pluginMessage) return
+    const msg = e.data.pluginMessage
+    if (msg.type !== 'save') log('from panel:', msg.type, msg.type === 'insert' || msg.type === 'update' ? `${msg.width}×${msg.height} @${msg.scale}x "${msg.name}"` : '')
+    figma.ui.onmessage?.(msg)
+  })
+
+  document.getElementById('selText').onclick = () => setSelection([textNode])
+  document.getElementById('editText').onclick = () => {
+    textEl.textContent = textEl.textContent.startsWith('LAB') ? 'YIK\nYAK' : 'LAB OF\nTHE LOST'
+    if (selection.includes(textNode)) handlers.selectionchange?.()
+  }
+  document.getElementById('selNone').onclick = () => setSelection([])
+  document.getElementById('selSplat').onclick = () => nodes.length && setSelection([nodes[nodes.length - 1]])
+  textEl.onclick = () => setSelection([textNode])
+  setSelection([])
+
+  // Figma's side, as built
+  const code = document.createElement('script')
+  code.src = '../dist/code.js'
+  code.onload = () => { panel.src = '../dist/ui.html' }
+  document.body.append(code)
+</script>
+</body>
+</html>

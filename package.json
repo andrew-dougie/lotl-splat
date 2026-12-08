@@ -1,0 +1,24 @@
+{
+  "name": "lotl-splat",
+  "private": true,
+  "version": "1.0.0",
+  "description": "A Figma plugin that sets words in labofthelost.com's stretched-word splat, on the neon tube its sign and brand cloud wear.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "dev": "node dev/serve.mjs",
+    "sync-site": "node scripts/sync-site.mjs",
+    "compare": "node build.mjs --compare"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "^1.120.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/andrew-dougie/lotl-splat.git"
+  }
+}
