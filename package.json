@@ -3,6 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "description": "A Figma plugin that sets words in labofthelost.com's stretched-word splat, on the neon tube its sign and brand cloud wear.",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

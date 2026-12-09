@@ -226,3 +226,7 @@ Some code can't be copied this way, because it comes with three.js. Instead it's
 | `src/site/` | The site's own splat code, copied (see above) |
 | `scripts/sync-site.mjs` | Refreshes `src/site/` from a lotl-web checkout |
 | `dev/` | The harness, the comparison page and the local server |
+
+## Licence
+
+[MIT](LICENSE), © 2026 Andrew White. That includes the copies of the site's splat code in `src/site/`.
