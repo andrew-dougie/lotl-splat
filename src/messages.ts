@@ -6,6 +6,9 @@ export type ToMain =
   | { type: 'update'; id: string; png: Uint8Array; width: number; height: number; scale: number; name: string; settings: string }
   | { type: 'save'; settings: string }
   | { type: 'notify'; text: string; error?: boolean }
+  /** the layer with this id (or the selected one) drawn `texels` px a point,
+   *  `height` points tall (null: its own height) */
+  | { type: 'export'; id: string | null; texels: number; height: number | null }
 
 export type ToUi =
   | { type: 'settings'; settings: string | null }
@@ -16,6 +19,11 @@ export type ToUi =
       textName: string | null
       /** a selected splat this plugin made, and how */
       splat: { id: string; name: string; settings: string } | null
+      /** the first selected layer that isn't a splat, to put through the tube */
+      art: { id: string; name: string; width: number; height: number } | null
       count: number
     }
+  /** a layer as Figma drew it, `px` tall, for the art look; or why not */
+  | { type: 'art'; id: string; name: string; png: Uint8Array; px: number; width: number; height: number }
+  | { type: 'art-error'; message: string }
   | { type: 'error'; message: string }

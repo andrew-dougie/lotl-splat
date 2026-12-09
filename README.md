@@ -4,10 +4,11 @@ LOTL Splat is a Figma plugin that sets your words the way [labofthelost.com](htt
 
 ![The rainbow sign, drawn by the plugin](docs/sign.webp)
 
-It covers the two places the site uses this look:
+It covers the two places the site uses this look, and anything else you want to put through it:
 
 - **Rainbow sign:** "SOME APPS BY ANDREW WHITE", hung over the hero's TV. Each word is its own splat, strung on an arch.
 - **Brand cloud:** the brand names floating round Andrew. A name is one line, or two that lock together, in the brand's own colour.
+- **Your art:** any layer you select (an imported SVG, a vector, a logo, a frame, or a text layer in its own font) goes through the same tube.
 
 The plugin draws in its panel and puts the result on your canvas. You get a frame the words' size in points, filled with a 2× image (or 1×, 3× or 4×).
 
@@ -20,6 +21,10 @@ The site's brand names, each in its own colours and at its own tilt from the clo
 Your own words, on the sign in Best Friends red, and as a two-line name in a custom pink:
 
 ![Your own words](docs/your-words.webp)
+
+Your art through the same tube: an SVG flask, kept in its own colours, then flattened to Yik Yak's teal with its lime light on it, then with the lab's chunky pixels:
+
+![An SVG through the tube](docs/your-art.webp)
 
 Every part of the tube can be turned up, down or off, starting from the site's settings. You can also draw the letters at another moment of the splat's animation:
 
@@ -52,8 +57,10 @@ If you move the folder, import the manifest again from its new place.
 
 ## Use it
 
-1. **Choose where on the site.** *Rainbow sign* or *Brand cloud*. Each preset starts from the site's own values.
-2. **Give it words.** Type them, or select a text layer and its words come in. The sign takes one word per splat. The cloud takes one line, or two lines that lock together.
+1. **Choose a preset.** *Rainbow sign* or *Brand cloud* start from the site's own values. *Your art* puts a layer of yours through the same tube.
+2. **Give it words, or a layer.**
+   - For the sign or the cloud, type the words, or select a text layer and its words come in. The sign takes one word per splat. The cloud takes one line, or two lines that lock together.
+   - For *Your art*, select any layer and it comes in. That can be an SVG you've imported or pasted, a vector, a logo, a frame or a text layer. Selecting another layer brings that one in instead.
 3. **Choose a colour.** The options are:
    - the sign's brown
    - any brand in the cloud, which brings in its name too
@@ -61,14 +68,16 @@ If you move the folder, import the manifest again from its new place.
    - your own colours
 
    As on the site, every other letter is a fifth of the way to black, so neighbouring letters stay apart where they touch.
-4. **Choose a moment.** *Landed* (frame 5) is what the site shows. *Punch*, *Rumble* and *Pop* are the splat's other moments.
+
+   *Your art* keeps its own colours unless you untick **Keep its own colours**. Then it's flattened to the colour you chose. Either way, the colour you chose also sets the light's.
+4. **Choose a moment** (not for *Your art*, which doesn't splat). *Landed* (frame 5) is what the site shows. *Punch*, *Rumble* and *Pop* are the splat's other moments.
 5. **Adjust the effects** (all optional):
    - Turn any effect up, down or off: scan lines, red/cyan fringe, glow, row jitter, grain or see-through. The site's own value is marked *site*. Double-click a slider to put it back.
    - *Neon* sets how bright the tube is.
    - *Fuzz frame* picks which jitter and grain you get.
    - *The roaming light* puts the round of light that roams the site's words wherever you like.
    - *Chunky pixels* adds the standalone lab's pixel pass. The site never puts it on these words, so it starts off.
-6. **Set the size and layout.** Choose the letter height, and the sign's arch or the name's tilt. On a 1440 × 900 desktop the site's sign letters are 135 pt tall, on an arch of about 36%.
+6. **Set the size and layout.** Choose the letter height, and the sign's arch or the name's tilt. On a 1440 × 900 desktop the site's sign letters are 135 pt tall, on an arch of about 36%. *Your art* comes in at its own size; untick **Its own size** to set its height. You can tilt it too.
 7. **Choose the output.** Pick a background:
    - *Clear*, the default. The letters stay a little see-through, as on the site, so over white it's the site's page.
    - *White*
@@ -124,11 +133,21 @@ The tube is a WebGL2 port of the shader the site's sign and cloud share, from `R
 
 On top of that, the optional chunky-pixel pass is a port of the lab's: big nearest pixels, 48 steps per channel with an ordered dither, a vignette, and a faint line every 3 pt.
 
+### Your art, in place of the letters
+
+*Your art* skips the letters and puts your layer where the letters would go:
+
+1. Figma's side exports the layer as a PNG with `exportAsync`, so Figma draws it exactly as you see it: fills, strokes, images, effects and text in its own font. It asks for 2.4 px a point, about what the site's letters have, or more if your output scale is finer.
+2. The panel pads the image with room for its glow, the way the cloud cuts a name. If you've asked for it, it flattens the image to one colour.
+3. The image goes through the same tube as the words.
+
+The art isn't stretched or put under the lens. Those belong to the splat's letters; your layer keeps its shape.
+
 ### 3. Into Figma
 
 Figma's side of the plugin (`src/code.ts`) is small:
 
-- It tells the panel what's selected.
+- It tells the panel what's selected, and exports a layer for *Your art* when the panel asks.
 - It turns the panel's PNG into an image fill on a frame sized in points. The image inside is 2× or more.
 - It stores each splat's settings on its frame, so you can edit it later.
 
@@ -193,7 +212,7 @@ Some code can't be copied this way, because it comes with three.js. Instead it's
 | `npm run typecheck` | Checks the types |
 | `npm run dev` | Serves this folder on port 5199 |
 
-`dev/harness.html` runs the built plugin in a browser against a small mock of Figma's API. Its canvas shows the splats you insert. You can select the stand-in text layer, update a splat, and edit it again.
+`dev/harness.html` runs the built plugin in a browser against a small mock of Figma's API. Its canvas shows the splats you insert. You can select the stand-in text layer or the stand-in SVG, update a splat, and edit it again.
 
 | File | What it does |
 | --- | --- |

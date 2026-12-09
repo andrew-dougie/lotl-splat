@@ -6,7 +6,8 @@
 
 import type { ToMain, ToUi } from './messages'
 import { colorsOf, nameOf, PRESETS, revive, SITE_SIZES, type Look, type Settings } from './settings'
-import { pngOf, render, tiltOf, type Rendered } from './render'
+import { art, artHeight, pngOf, render, tiltOf, type Rendered } from './render'
+import { ART_TEXELS } from './render/tube'
 import { SCHEMES, schemeById } from './render/schemes'
 import { detectFont } from './render/font'
 import { shade } from './render/color'
@@ -19,6 +20,11 @@ let last: { key: string; result: Rendered } | null = null
 let selection: Extract<ToUi, { type: 'selection' }> | null = null
 /** the selected text layer's words last taken, so the same selection isn't taken twice */
 let takenText: string | null = null
+/** the art look: a count of the layers Figma has drawn for it, the last
+ *  drawing asked for, and why there's none, if there isn't */
+let artVersion = 0
+let lastExport: { id: string; texels: number; height: number | null } | null = null
+let artMessage: string | null = null
 
 /* ------------------------------ the controls ------------------------------ */
 
@@ -183,6 +189,14 @@ function buildLayout() {
     slider(body, 'Letter height', () => s.band, (v) => (s.band = v), 24, 600, 1, (v) => `${px(v)}pt`, `The site\u2019s are ${SITE_SIZES.signBand} CSS px on a 1440 \u00d7 900 desktop`)
     slider(body, 'Arch', () => s.arch, (v) => (s.arch = v), 0, 1, 0.01, pct, `0 is a straight line; the site\u2019s is about ${pct(SITE_SIZES.signArch)} on a desktop`)
     toggle(body, 'Each word hung loose (tilted, sized and off the curve its own way)', () => s.loose, (v) => (s.loose = v))
+  } else if (s.look === 'art') {
+    const own = s.art.height === null
+    toggle(body, 'Its own size', () => own, (v) => {
+      s.art.height = v ? null : Math.round(artHeight(s))
+      wantArt()
+    })
+    if (!own) slider(body, 'Height', () => s.art.height ?? art.height, (v) => { s.art.height = v; wantArt() }, 8, 1200, 1, (v) => `${px(v)}pt`)
+    slider(body, 'Tilt', () => s.art.tilt, (v) => (s.art.tilt = v), -15, 15, 0.1, (v) => `${v.toFixed(1)}\u00b0`)
   } else {
     slider(body, 'Letter height', () => s.height, (v) => (s.height = v), 24, 800, 1, (v) => `${px(v)}pt`, 'Both lines together')
     const own = s.tilt === null
@@ -210,7 +224,10 @@ function buildOutput() {
   body.replaceChildren()
   segment(body, 'Background', [['transparent', 'Clear'], ['white', 'White'], ['dark', 'Dark']], () => s.background, (v) => (s.background = v))
   note(body, 'The letters are a little see-through, as on the site: Clear, over white, is the site\u2019s page.')
-  segment(body, 'Scale', [[1, '1\u00d7'], [2, '2\u00d7'], [3, '3\u00d7'], [4, '4\u00d7']], () => s.scale, (v) => (s.scale = v))
+  segment(body, 'Scale', [[1, '1\u00d7'], [2, '2\u00d7'], [3, '3\u00d7'], [4, '4\u00d7']], () => s.scale, (v) => {
+    s.scale = v
+    wantArt()
+  })
   if (s.background === 'transparent') toggle(body, 'Trim to what\u2019s lit', () => s.trim, (v) => (s.trim = v))
 }
 
@@ -285,6 +302,8 @@ function syncColors() {
   $<HTMLInputElement>('colorB').disabled = s.custom.auto
   $<HTMLInputElement>('colorLit').value = s.custom.lit
   $<HTMLInputElement>('autoShade').checked = s.custom.auto
+  $('ownRow').hidden = s.look !== 'art'
+  $<HTMLInputElement>('ownColors').checked = s.art.own
 }
 
 function buildPresets() {
@@ -301,8 +320,11 @@ function buildPresets() {
       s = preset.make()
       // the words taken from the selection stay; the preset's own otherwise
       if (keepWords) s.text = words
+      // the art look starts on the selected layer
+      if (s.look === 'art' && selection?.art) s.art = { ...s.art, id: selection.art.id, name: selection.art.name }
       rebuild()
       changed(true)
+      wantArt(true)
     })
     box.append(b)
   }
@@ -322,6 +344,82 @@ function rebuild() {
   buildPixel()
   buildOutput()
   showSource()
+  showArt()
+}
+
+/* ------------------------------ the art look ------------------------------ */
+
+/** Asks Figma to draw the art's layer (or the selected one) as many pixels
+ *  tall as the tube wants, unless the last drawing will do. */
+function wantArt(force = false) {
+  if (s.look !== 'art') return
+  const id = s.art.id ?? selection?.art?.id ?? null
+  if (!id) {
+    artMessage = 'Select a layer (an SVG, a vector, a frame, a logo, some text) to put it through the tube.'
+    showArt()
+    return
+  }
+  // as fine as the site's letters, or as the output if that's finer
+  const texels = Math.max(ART_TEXELS, s.scale)
+  const height = s.art.height
+  const same = lastExport && lastExport.id === id && lastExport.texels === texels && (lastExport.height === height || (height !== null && lastExport.height !== null && Math.abs(lastExport.height - height) / height < 0.05))
+  if (!force && same) return
+  lastExport = { id, texels, height }
+  post({ type: 'export', id, texels, height })
+}
+
+/** The Layer section: which layer goes through the tube, and the selected one if it's another. */
+function showArt() {
+  const on = s.look === 'art'
+  $('wordsBox').hidden = on
+  $('momentBox').hidden = on
+  $('artBox').hidden = !on
+  if (!on) return
+  const box = $('artSource')
+  box.replaceChildren()
+  if (artMessage && !art.image) {
+    box.append(artMessage)
+    return
+  }
+  if (art.image && s.art.name) {
+    box.append(`\u201c${s.art.name}\u201d, ${Math.round(art.width)} \u00d7 ${Math.round(art.height)} pt, through the tube.`)
+  } else {
+    box.append('Drawing the layer\u2026')
+  }
+  const other = selection?.art
+  if (other && other.id !== s.art.id && !selection?.splat) {
+    const use = document.createElement('button')
+    use.className = 'link'
+    use.textContent = `Use \u201c${other.name}\u201d`
+    use.addEventListener('click', () => takeArt(true))
+    box.append(' ', use)
+  }
+}
+
+/** The selected layer as the art (when it changes, or when asked). */
+function takeArt(force = false) {
+  const sel = selection?.art
+  if (s.look !== 'art' || !sel || selection?.splat || (!force && sel.id === s.art.id)) return
+  s.art = { ...s.art, id: sel.id, name: sel.name, height: null }
+  buildLayout()
+  wantArt(true)
+}
+
+/** Figma drew the art's layer. */
+async function gotArt(msg: Extract<ToUi, { type: 'art' }>) {
+  const image = await createImageBitmap(new Blob([msg.png as Uint8Array<ArrayBuffer>], { type: 'image/png' }))
+  art.image?.close()
+  art.image = image
+  art.id = msg.id
+  art.width = msg.width
+  art.height = msg.height
+  art.texels = msg.px / msg.height
+  s.art.id = msg.id
+  s.art.name = msg.name
+  artVersion++
+  artMessage = null
+  showArt()
+  changed(true)
 }
 
 /* ------------------------------ the preview ------------------------------ */
@@ -339,13 +437,13 @@ function changed(structural = false) {
     buildOutput()
   }
   window.clearTimeout(pending)
-  pending = window.setTimeout(() => requestAnimationFrame(draw), 30)
+  pending = window.setTimeout(draw, 30)
   window.clearTimeout(saveTimer)
   saveTimer = window.setTimeout(() => post({ type: 'save', settings: JSON.stringify(s) }), 500)
 }
 
 function current(): Rendered {
-  const key = JSON.stringify(s)
+  const key = `${JSON.stringify(s)}|${s.look === 'art' ? artVersion : 0}`
   if (last && last.key === key) return last.result
   const result = render(s)
   last = { key, result }
@@ -413,6 +511,7 @@ function showSource() {
       s = back
       rebuild()
       changed()
+      wantArt(true)
     })
     box.append(edit)
   } else if (sel?.text != null) {
@@ -448,10 +547,19 @@ window.onmessage = (event: MessageEvent) => {
     if (saved) s = saved
     rebuild()
     draw()
+    wantArt(true)
   } else if (msg.type === 'selection') {
     selection = msg
-    takeSelection()
+    if (s.look === 'art') takeArt()
+    else takeSelection()
     showSource()
+    showArt()
+  } else if (msg.type === 'art') {
+    void gotArt(msg)
+  } else if (msg.type === 'art-error') {
+    artMessage = msg.message
+    showArt()
+    draw()
   } else if (msg.type === 'error') {
     console.error(msg.message)
   }
@@ -485,6 +593,10 @@ function wire() {
     changed()
   }
   for (const id of ['colorA', 'colorB', 'colorLit', 'autoShade']) $(id).addEventListener('input', custom)
+  $<HTMLInputElement>('ownColors').addEventListener('change', (e) => {
+    s.art.own = (e.target as HTMLInputElement).checked
+    changed()
+  })
   $<HTMLInputElement>('frame').addEventListener('input', (e) => {
     s.frame = Number((e.target as HTMLInputElement).value)
     $('frameOut').textContent = String(s.frame)
@@ -493,10 +605,13 @@ function wire() {
   })
   $('reset').addEventListener('click', () => {
     const words = s.text
+    const layer = s.art
     s = PRESETS[s.look].make()
     s.text = words
+    s.art = { ...s.art, id: layer.id, name: layer.name }
     rebuild()
     changed(true)
+    wantArt()
   })
   $('insert').addEventListener('click', () => send('insert'))
   $('update').addEventListener('click', () => send('update'))

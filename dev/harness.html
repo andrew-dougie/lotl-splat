@@ -26,7 +26,8 @@
   #canvas img { display: block; }
   #canvas figcaption { color: #555; }
   #text { padding: 8px 12px; border: 1px dashed #999; background: #fff; font: 700 20px/1.2 -apple-system, sans-serif; white-space: pre; }
-  #text.selected { outline: 2px solid #0d99ff; }
+  #text.selected, #svg.selected { outline: 2px solid #0d99ff; }
+  #svg { padding: 6px; background: #fff; border: 1px dashed #999; line-height: 0; }
   #log { max-height: 120px; overflow: auto; padding: 6px 8px; background: #1e1e1e; color: #9dff8a; font: 11px/1.4 ui-monospace, monospace; }
 </style>
 </head>
@@ -35,13 +36,14 @@
 <div id="side">
   <div id="bar">
     <button id="selText">Select the text layer</button>
+    <button id="selSvg">Select the SVG</button>
     <button id="editText">Change its words</button>
     <button id="selNone">Select nothing</button>
     <button id="selSplat">Select the last splat</button>
     <span class="sel" id="selInfo"></span>
   </div>
   <div id="canvas"><div id="text" title="A text layer">LAB OF
-THE LOST</div></div>
+THE LOST</div><div id="svg" title="An SVG"></div></div>
   <div id="log"></div>
 </div>
 <script>
@@ -62,13 +64,52 @@ THE LOST</div></div>
   const store = {}
   const handlers = {}
   let selection = []
+  // a pasted SVG: a lab flask, two colours and an outline
+  const FLASK = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="140" viewBox="0 0 120 140">
+    <path d="M44 8h32v6h-4v34l38 70c5 10-2 18-12 18H22c-10 0-17-8-12-18l38-70V14h-4z" fill="#ffffff" stroke="#1b1b1f" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M26 92h68l14 26c3 6-1 11-7 11H19c-6 0-10-5-7-11z" fill="#399e3d"/>
+    <circle cx="52" cy="108" r="6" fill="#c8f7c9"/><circle cx="70" cy="100" r="4" fill="#c8f7c9"/><circle cx="62" cy="76" r="5" fill="#ff6b36"/><circle cx="56" cy="56" r="3.5" fill="#ff6b36"/>
+  </svg>`
+  const svgEl = document.getElementById('svg')
+  svgEl.innerHTML = FLASK
+  const png = (canvas) => new Promise((r) => canvas.toBlob(async (b) => r(new Uint8Array(await b.arrayBuffer())), 'image/png'))
+  /** exportAsync's PNG at a HEIGHT constraint, drawn by the browser */
+  async function exportSvg(svg, settings) {
+    const img = new Image()
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+    await img.decode()
+    const h = settings?.constraint?.type === 'HEIGHT' ? settings.constraint.value : img.naturalHeight
+    const c = document.createElement('canvas')
+    c.height = Math.round(h)
+    c.width = Math.round((h * img.naturalWidth) / img.naturalHeight)
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+    log('exportAsync', `${c.width}\u00d7${c.height}`)
+    return png(c)
+  }
+  const svgNode = {
+    id: 'svg-1', type: 'FRAME', name: 'Flask (SVG)', getPluginData: () => '',
+    get absoluteBoundingBox() { return { x: 220, y: 0, width: 120, height: 140 } },
+    exportAsync: (settings) => exportSvg(FLASK, settings),
+  }
   const textNode = {
-    id: 'text-1', type: 'TEXT', name: 'Heading', get characters() { return textEl.textContent },
+    id: 'text-1', type: 'TEXT', name: 'Heading', get characters() { return textEl.textContent }, getPluginData: () => '',
     get absoluteBoundingBox() { return { x: 0, y: 0, width: 200, height: 60 } },
+    async exportAsync(settings) {
+      const h = settings?.constraint?.value ?? 60
+      const c = document.createElement('canvas')
+      c.height = Math.round(h)
+      c.width = Math.round((h * 200) / 60)
+      const ctx = c.getContext('2d')
+      ctx.font = `700 ${h * 0.4}px -apple-system, sans-serif`
+      ctx.textBaseline = 'top'
+      textEl.textContent.split('\n').forEach((line, i) => ctx.fillText(line, 0, i * h * 0.5))
+      return png(c)
+    },
   }
   function setSelection(nodesSelected) {
     selection = nodesSelected
     textEl.classList.toggle('selected', selection.includes(textNode))
+    svgEl.classList.toggle('selected', selection.includes(svgNode))
     for (const n of nodes) n.figure.classList.toggle('selected', selection.includes(n))
     document.getElementById('selInfo').textContent = selection.length ? `selected: ${selection.map((n) => n.name).join(', ')}` : 'nothing selected'
     handlers.selectionchange?.()
@@ -98,6 +139,7 @@ THE LOST</div></div>
       },
       resize(w, h) { this.width = w; this.height = h; this._sync() },
       setPluginData(k, v) { data[k] = v },
+      async exportAsync() { return images.get(this._fills[0]?.imageHash) },
       getPluginData(k) { return data[k] ?? '' },
       get absoluteBoundingBox() { return { x: this.x, y: this.y, width: this.width, height: this.height } },
       _sync() {
@@ -139,7 +181,7 @@ THE LOST</div></div>
       async getAsync(k) { return store[k] },
       async setAsync(k, v) { store[k] = v },
     },
-    async getNodeByIdAsync(id) { return nodes.find((n) => n.id === id) ?? null },
+    async getNodeByIdAsync(id) { return [textNode, svgNode, ...nodes].find((n) => n.id === id) ?? null },
     on(event, cb) { handlers[event] = cb },
   }
   window.__html__ = '<!-- the panel loads from dist/ui.html here -->'
@@ -153,6 +195,8 @@ THE LOST</div></div>
   })
 
   document.getElementById('selText').onclick = () => setSelection([textNode])
+  document.getElementById('selSvg').onclick = () => setSelection([svgNode])
+  svgEl.onclick = () => setSelection([svgNode])
   document.getElementById('editText').onclick = () => {
     textEl.textContent = textEl.textContent.startsWith('LAB') ? 'YIK\nYAK' : 'LAB OF\nTHE LOST'
     if (selection.includes(textNode)) handlers.selectionchange?.()

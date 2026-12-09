@@ -13,7 +13,7 @@ import { PIXEL_LAB, type PixelLook } from './render/pixel'
 import { schemeById, SIGN_LIT } from './render/schemes'
 import { shade } from './render/color'
 
-export type Look = 'sign' | 'cloud'
+export type Look = 'sign' | 'cloud' | 'art'
 
 export interface Settings {
   v: 2
@@ -39,6 +39,10 @@ export interface Settings {
   /** cloud: the letters' height (CSS px, both lines) and tilt (degrees; null the brand's own) */
   height: number
   tilt: number | null
+  /** art: the layer put through the tube (its id and name, to find it
+   *  again), how tall it's drawn (null its own size), whether it keeps its
+   *  own colours or takes the scheme's, and its tilt (degrees) */
+  art: { id: string | null; name: string | null; height: number | null; own: boolean; tilt: number }
   pixel: PixelLook
   scale: number
   trim: boolean
@@ -64,6 +68,7 @@ const base = (): Omit<Settings, 'look' | 'text' | 'scheme'> => ({
   loose: true,
   height: SITE_SIZES.cloudHeight,
   tilt: null,
+  art: { id: null, name: null, height: null, own: true, tilt: 0 },
   pixel: { ...PIXEL_LAB },
   scale: 2,
   trim: true,
@@ -79,6 +84,11 @@ export const PRESETS: Record<Look, { label: string; hint: string; make: () => Se
     label: 'Brand cloud',
     hint: 'A brand’s name as it floats round Andrew: one or two lines locked together, in the brand’s colour.',
     make: () => ({ ...base(), look: 'cloud', text: 'BEST\nFRIENDS', scheme: 'brand:bestfriends' }),
+  },
+  art: {
+    label: 'Your art',
+    hint: 'Any layer you select (an SVG, a vector, a frame, a logo, a text layer in its own font) through the same tube.',
+    make: () => ({ ...base(), look: 'art', text: '', scheme: 'sign' }),
   },
 }
 
@@ -116,6 +126,7 @@ export function tubeLookOf(s: Settings): TubeLook {
 
 /** A name for the frame it goes in. */
 export function nameOf(s: Settings) {
+  if (s.look === 'art') return `Splat \u00b7 ${s.art.name ?? 'art'}`
   const words = linesOf(s).join(s.look === 'sign' ? ' ' : ' / ')
   return `Splat · ${words || 'empty'}`
 }
@@ -134,6 +145,7 @@ export function revive(json: string | null): Settings | null {
       off: { ...saved.off },
       tube: { ...d.tube, ...saved.tube },
       light: { ...d.light, ...saved.light },
+      art: { ...d.art, ...saved.art },
       pixel: { ...d.pixel, ...saved.pixel },
     } as Settings
   } catch {

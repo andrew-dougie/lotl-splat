@@ -204,7 +204,10 @@ export interface Piece {
   turn: number
   /** texels a film (CSS) pixel, across and up */
   film: [number, number]
+  /** whether its light thins out before the edge of its room (the cloud's
+   *  and art's), and how much room that is (texels) */
   edge: boolean
+  pad?: number
 }
 
 export interface SignRender {
@@ -354,6 +357,58 @@ export function cloudPieces(r: CloudRender): Piece[] {
   }]
 }
 
+/** Any art (a layer Figma drew: an SVG, a vector, a frame, a text layer)
+ *  through the tube, in place of a splat's letters. */
+export interface ArtRender {
+  /** the layer as Figma exported it (straight alpha) */
+  art: CanvasImageSource & { width: number; height: number }
+  /** how tall it's drawn (CSS px, Figma points) */
+  height: number
+  /** one flat colour in place of its own, or null to keep its own */
+  tint: string | null
+  /** tilt (degrees) */
+  tilt: number
+}
+
+/** room round the art for its light, in film px: as much as the sign gives
+ *  its words (signLayout.ts PAD_PX, 70 of a 320 band at 135 CSS px, ~30) */
+const ART_PAD = 30
+
+/** The art on a canvas with room round it for its light, as the cloud cuts
+ *  a name (nameCloud.ts `cutName`), and its quad. */
+export function artPieces(r: ArtRender): Piece[] {
+  const tpf = r.art.height / Math.max(r.height, 1)
+  const pad = Math.ceil(ART_PAD * tpf)
+  const canvas = document.createElement('canvas')
+  canvas.width = r.art.width + pad * 2
+  canvas.height = r.art.height + pad * 2
+  const ctx = canvas.getContext('2d')!
+  ctx.drawImage(r.art, pad, pad)
+  if (r.tint) {
+    ctx.globalCompositeOperation = 'source-in'
+    ctx.fillStyle = r.tint
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.globalCompositeOperation = 'source-over'
+  }
+  const w = canvas.width / tpf
+  const h = canvas.height / tpf
+  return [{
+    canvas,
+    positions: [-w / 2, -h / 2, w / 2, -h / 2, w / 2, h / 2, -w / 2, h / 2],
+    uvs: [0, 0, 1, 0, 1, 1, 0, 1],
+    index: [0, 1, 2, 0, 2, 3],
+    anchor: { x: 0, y: 0 },
+    turn: r.tilt * DEG,
+    film: [tpf, tpf],
+    edge: true,
+    pad,
+  }]
+}
+
+/** Texels a film px the tube wants under it: about what the site's sign and
+ *  cloud have (2.37 and ~2.5), so the art's edges are as soft as theirs. */
+export const ART_TEXELS = 2.4
+
 /** src/three/nameCloud.ts `cutName`, copied with its splat's moment and
  *  hold as parameters (the site only ever draws the just-landed frame and
  *  never pops a name). At SPLAT_AT and 3600 it cuts exactly what cutName
@@ -411,8 +466,11 @@ export function cutNameAt(lines: string[], colors: string[], seconds = SPLAT_AT,
 }
 
 /** The tube's light reach (RainbowSign.ts: the band; brandWords.ts: a line's height). */
-function reachFor(kind: 'sign' | 'cloud', r: SignRender | CloudRender) {
-  return kind === 'sign' ? (r as SignRender).band * HOVER_REACH : ((r as CloudRender).height / Math.max((r as CloudRender).lines.length, 1)) * HOVER_REACH
+function reachFor(kind: 'sign' | 'cloud' | 'art', r: SignRender | CloudRender | ArtRender) {
+  if (kind === 'sign') return (r as SignRender).band * HOVER_REACH
+  // a round about a third of the art, as the site's lights a letter or two of a word
+  if (kind === 'art') return Math.min((r as ArtRender).height, 140) * 0.45 * HOVER_REACH
+  return ((r as CloudRender).height / Math.max((r as CloudRender).lines.length, 1)) * HOVER_REACH
 }
 
 /** Bounds of the pieces' strips, CSS px. */
@@ -434,8 +492,8 @@ function boundsOf(pieces: Piece[]) {
 }
 
 /** The words on their tube: a canvas round them, `scale` device px a CSS px. */
-export function renderTube(kind: 'sign' | 'cloud', r: SignRender | CloudRender, out: TubeOutput): HTMLCanvasElement {
-  const pieces = kind === 'sign' ? signPieces(r as SignRender) : cloudPieces(r as CloudRender)
+export function renderTube(kind: 'sign' | 'cloud' | 'art', r: SignRender | CloudRender | ArtRender, out: TubeOutput): HTMLCanvasElement {
+  const pieces = kind === 'sign' ? signPieces(r as SignRender) : kind === 'cloud' ? cloudPieces(r as CloudRender) : artPieces(r as ArtRender)
   return renderPieces(pieces, reachFor(kind, r), out)
 }
 
@@ -478,7 +536,7 @@ export function renderPieces(pieces: Piece[], reach: number, out: TubeOutput, vi
     u.f('uReach', reach)
     u.f('uLit', ...hexToRgb(out.light.color))
     u.f('uEdge', piece.edge ? 1 : 0)
-    u.f('uPad', CLOUD_PAD)
+    u.f('uPad', piece.pad ?? CLOUD_PAD)
     u.f('uJitter', look.jitter)
     u.f('uFringe', look.fringe)
     u.f('uGlowK', look.glow)

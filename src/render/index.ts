@@ -21,6 +21,19 @@ export interface Rendered {
   ms: number
 }
 
+/** The layer Figma last exported for the art look: its pixels, how tall it
+ *  is (points) and how many pixels a point they were drawn at. */
+export const art: { id: string | null; image: ImageBitmap | null; height: number; width: number; texels: number } = {
+  id: null,
+  image: null,
+  height: 0,
+  width: 0,
+  texels: 0,
+}
+
+/** How tall the art is drawn (points): as set, or its own. */
+export const artHeight = (s: Settings) => s.art.height ?? art.height
+
 /** The cloud's tilt: as set, or the brand's own in the site's cloud. */
 export function tiltOf(s: Settings) {
   if (s.tilt !== null) return s.tilt
@@ -37,6 +50,10 @@ function draw(s: Settings, scale: number): HTMLCanvasElement {
     scale,
     background: s.background,
   }
+  if (s.look === 'art') {
+    if (!art.image) throw new Error('Select a layer (an SVG, a vector, a frame, a logo, some text) to put it through the tube.')
+    return renderTube('art', { art: art.image, height: artHeight(s), tint: s.art.own ? null : colors[0], tilt: s.art.tilt }, out)
+  }
   if (s.look === 'sign') {
     return renderTube('sign', { words: linesOf(s), colors, band: s.band, loose: s.loose, arch: s.arch, frame: s.frame, hold: s.hold }, out)
   }
@@ -45,7 +62,7 @@ function draw(s: Settings, scale: number): HTMLCanvasElement {
 
 export function render(s: Settings, scale = s.scale): Rendered {
   const t0 = performance.now()
-  if (!linesOf(s).length) throw new Error('Type a word or two, or select a text layer.')
+  if (s.look !== 'art' && !linesOf(s).length) throw new Error('Type a word or two, or select a text layer.')
   let canvas = draw(s, scale)
   let cappedFrom: number | null = null
   const most = Math.max(canvas.width, canvas.height)

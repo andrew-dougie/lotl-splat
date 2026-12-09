@@ -38,7 +38,7 @@
       linear-gradient(45deg, transparent 75%, #eee 75%), linear-gradient(-45deg, transparent 75%, #eee 75%);
     background-size: 12px 12px; background-position: 0 0, 0 6px, 6px -6px, -6px 0;
   }
-  .stage canvas { max-width: calc(100% - 16px); max-height: calc(100% - 16px); image-rendering: auto; }
+  .stage canvas { max-width: calc(100% - 16px); max-height: 200px; width: auto; height: auto; image-rendering: auto; }
   .stage .busy { position: absolute; right: 8px; bottom: 6px; font-size: 10px; color: var(--text-2); background: var(--bg); padding: 0 4px; border-radius: 3px; }
   .stage .error { position: absolute; inset: 12px; display: grid; place-items: center; text-align: center; color: var(--danger); }
   .meta { display: flex; justify-content: space-between; gap: 8px; color: var(--text-2); margin-top: 6px; }
@@ -46,7 +46,7 @@
   .warn { background: var(--warn-bg); color: var(--warn); padding: 8px 10px; line-height: 15px; }
 
   /* the presets */
-  .presets { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
   .presets button { padding: 7px 4px; }
   .hint { margin: 6px 0 0; color: var(--text-2); }
 
@@ -100,6 +100,7 @@
   .colors label { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
   .colors input[type="color"] { width: 26px; height: 22px; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: none; }
   .swatches { display: flex; gap: 4px; margin-top: 6px; }
+  .own { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--text-2); }
   .swatches span { width: 18px; height: 18px; border-radius: 4px; corner-shape: squircle; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12); }
 
   footer { display: flex; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--border); background: var(--bg); }
@@ -121,16 +122,22 @@
       <p class="hint" id="presetHint"></p>
     </section>
 
-    <section>
+    <section id="wordsBox">
       <label class="title" for="text" id="textLabel">Words</label>
       <textarea id="text" rows="2" spellcheck="false"></textarea>
       <div class="source" id="source"></div>
+    </section>
+
+    <section id="artBox" hidden>
+      <div class="title">Layer</div>
+      <div class="source" id="artSource"></div>
     </section>
 
     <section>
       <label class="title" for="scheme">Colour</label>
       <select id="scheme"></select>
       <div class="swatches" id="swatches"></div>
+      <label class="own" id="ownRow" hidden><input type="checkbox" id="ownColors" /> Keep its own colours (off: flat in the colour above)</label>
       <div class="colors" id="custom" hidden>
         <label><input type="color" id="colorA" /> Colour</label>
         <label><input type="color" id="colorB" /> Every other</label>
@@ -139,7 +146,7 @@
       </div>
     </section>
 
-    <section>
+    <section id="momentBox">
       <div class="title">Moment</div>
       <div class="row"><label for="frame">Film frame</label><input type="range" id="frame" min="0" max="40" step="1" /><output id="frameOut"></output></div>
       <div class="chips" id="moments"></div>
