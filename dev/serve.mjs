@@ -1,6 +1,7 @@
 /**
  * A small local server for the dev pages: serves this folder, and saves the
- * PNGs the compare page posts to /__save into dev/out/.
+ * PNGs (and their settings, as JSON) the compare page posts to /__save into
+ * dev/out/.
  *
  *   node dev/serve.mjs   then open http://localhost:5199/dev/harness.html
  */
@@ -25,9 +26,12 @@ createServer(async (req, res) => {
       const chunks = []
       for await (const chunk of req) chunks.push(chunk)
       const body = Buffer.concat(chunks)
-      if (!body.subarray(0, 8).equals(PNG)) throw Object.assign(new Error('not a PNG'), { status: 400 })
+      // a PNG, or the JSON of the settings that made some (name.json)
+      const json = name.endsWith('.json')
+      if (json) JSON.parse(body.toString('utf8'))
+      else if (!body.subarray(0, 8).equals(PNG)) throw Object.assign(new Error('not a PNG'), { status: 400 })
       await mkdir(outDir, { recursive: true })
-      const file = path.join(outDir, `${name}.png`)
+      const file = path.join(outDir, json ? name : `${name}.png`)
       await writeFile(file, body)
       res.setHeader('content-type', 'application/json')
       res.end(JSON.stringify({ path: file }))

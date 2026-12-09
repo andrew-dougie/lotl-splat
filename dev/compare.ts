@@ -25,9 +25,11 @@ import { BAND_PX, layoutSign, signWords, tvFraming, WORDS } from '@lotl-web/thre
 import { cutName, scratchFor } from '@lotl-web/three/nameCloud'
 import { BrandWords } from '@lotl-web/three/brandWords'
 import { BRANDS } from '@lotl-web/data/brands'
-import { cloudPieces, cutNameAt, renderPieces, signWord, stripPieces, TUBE_SITE, type TubeOutput } from '../src/render/tube'
+import { cloudPieces, cutNameAt, renderPieces, signWord, stripPieces, TUBE_SITE, type Piece, type TubeOutput } from '../src/render/tube'
+import { StretchSplat } from '../src/site/StretchSplat'
 import { SIGN_COLOR } from '../src/render/schemes'
 import { render } from '../src/render'
+import { renderPixel, PIXEL_LAB } from '../src/render/pixel'
 import { PRESETS, type Settings } from '../src/settings'
 import { shade } from '../src/render/color'
 
@@ -276,8 +278,81 @@ async function renders(spec: { name: string; look: 'sign' | 'cloud'; patch: Part
   results.done = true
 }
 
+/** ?fixtures: what cookbook/reference/check.py checks the Python reference
+ *  against: the splat's letters, and words through the tube, as the plugin
+ *  draws them, with the settings that made each (fixtures.json). */
+async function fixtures() {
+  results.files = {}
+  const spec: Record<string, unknown> = {}
+  const letters = (name: string, lines: { word: string; center: [number, number]; room: [number, number] }[], width: number, height: number, colors: string[], frame: number, hold: number) => {
+    const splat = new StretchSplat(lines.map((l) => ({ word: l.word, center: { x: l.center[0], y: l.center[1] }, room: { width: l.room[0], height: l.room[1] } })), width, height, { colors, hold, scale: 1 })
+    spec[name] = { kind: 'letters', lines, width, height, colors, frame, hold, scale: 1 }
+    return copy(splat.letters(frame / 24))
+  }
+  const brown = [SIGN_COLOR, shade(SIGN_COLOR)]
+  const teal = ['#0DD5B2', shade('#0DD5B2')]
+  // a sign word as signWords splats it: ANDREW, room = 900 weight width x 1.25
+  const sign = signWord('ANDREW', brown, 3)
+  const W = sign.canvas.width
+  const H = sign.canvas.height
+  const andrew = letters('letters-andrew', [{ word: 'ANDREW', center: [W / 2, H / 2], room: [sign.room, 320 * 1.4] }], W, H, brown, 5, 3600)
+  // two lines locked on their seam, as nameCloud splats a name (before its cut)
+  const yik = letters('letters-yikyak', [
+    { word: 'YIK', center: [376, 56 + 360 * 0.31], room: [640 * 0.78, 360 * 0.4] },
+    { word: 'YAK', center: [376, 56 + 360 * 0.69], room: [640 * 0.78, 360 * 0.4] },
+  ], 752, 472, teal, 5, 3600)
+  // and its rumble and pop, for the motion
+  const rumble = letters('letters-yikyak-rumble', [
+    { word: 'YIK', center: [376, 56 + 360 * 0.31], room: [640 * 0.78, 360 * 0.4] },
+    { word: 'YAK', center: [376, 56 + 360 * 0.69], room: [640 * 0.78, 360 * 0.4] },
+  ], 752, 472, teal, 30, 1.3)
+  const pop = letters('letters-yikyak-pop', [
+    { word: 'YIK', center: [376, 56 + 360 * 0.31], room: [640 * 0.78, 360 * 0.4] },
+    { word: 'YAK', center: [376, 56 + 360 * 0.69], room: [640 * 0.78, 360 * 0.4] },
+  ], 752, 472, teal, 33, 1.3)
+  for (const [name, c] of [['letters-andrew', andrew], ['letters-yikyak', yik], ['letters-yikyak-rumble', rumble], ['letters-yikyak-pop', pop]] as const) await save(name, c)
+
+  // the tube on ANDREW's letters, square on, as the sign draws a word 135 px
+  // tall (320 texels of band over 135 CSS px), at 2 device px a CSS px
+  const tpf = 320 / 135
+  const quad = (canvas: HTMLCanvasElement, edge: boolean): Piece[] => {
+    const w = canvas.width / tpf
+    const h = canvas.height / tpf
+    return [{ canvas, positions: [-w / 2, -h / 2, w / 2, -h / 2, w / 2, h / 2, -w / 2, h / 2], uvs: [0, 0, 1, 0, 1, 1, 0, 1], index: [0, 1, 2, 0, 2, 3], anchor: { x: 0, y: 0 }, turn: 0, film: [tpf, tpf], edge, pad: 56 }]
+  }
+  const tubes: [string, HTMLCanvasElement, boolean, Partial<TubeOutput['look']>, Partial<TubeOutput['light']>, number][] = [
+    ['tube-andrew-steady', andrew, false, { jitter: 0, grain: 0 }, {}, 0],
+    ['tube-andrew-site', andrew, false, {}, {}, 0],
+    ['tube-andrew-lit', andrew, false, { jitter: 0, grain: 0 }, { on: true, at: 0.4, rise: 0, color: '#ffb200' }, 0],
+    ['tube-yikyak-steady', yik, true, { jitter: 0, grain: 0 }, {}, 0],
+    ['tube-andrew-loud', andrew, false, { jitter: 0, grain: 0, fringe: 3, glow: 2.5, scan: 2 }, {}, 0],
+  ]
+  for (const [name, canvas, edge, look, light, tick] of tubes) {
+    const out: TubeOutput = { look: { ...TUBE_SITE, ...look }, tick, light: { on: false, at: 0.5, rise: 0, color: '#ffb200', ...light }, scale: 2, background: 'transparent' }
+    const reach = 135 * 1.1
+    const r = renderPieces(quad(canvas, edge), reach, out)
+    spec[name] = { kind: 'tube', input: name.includes('yikyak') ? 'letters-yikyak' : 'letters-andrew', texelsPerFilm: tpf, scale: 2, edge, pad: 56, look: out.look, tick, light: out.light, reach, size: [r.width, r.height] }
+    await save(name, r)
+    say(`fixture ${name}: ${r.width}x${r.height}`)
+  }
+  // the lab's pixel pass on the steady tube, on white (it darkens the page too)
+  {
+    const steady = renderPieces(quad(andrew, false), 135 * 1.1, { look: { ...TUBE_SITE, jitter: 0, grain: 0 }, tick: 0, light: { on: false, at: 0.5, rise: 0, color: '#ffb200' }, scale: 2, background: 'white' })
+    const look = { ...PIXEL_LAB, on: true, size: 2.5 }
+    const px = renderPixel(steady, look, 2)
+    await save('pixel-andrew-input', steady)
+    await save('pixel-andrew', px)
+    spec['pixel-andrew'] = { kind: 'pixel', input: 'pixel-andrew-input', scale: 2, pixel: look }
+    say(`fixture pixel-andrew: ${px.width}x${px.height}`)
+  }
+  ;(results as Record<string, unknown>).spec = spec
+  await fetch('/__save?name=fixtures.json', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(spec, null, 2) + '\n' })
+  results.done = true
+  say('fixtures done')
+}
+
 const params = new URLSearchParams(location.search)
-const job = params.get('render') ? renders(JSON.parse(params.get('render')!), Number(params.get('scale') ?? 2)) : run()
+const job = params.has('fixtures') ? fixtures() : params.get('render') ? renders(JSON.parse(params.get('render')!), Number(params.get('scale') ?? 2)) : run()
 job.catch((error) => {
   say(`FAILED: ${error instanceof Error ? error.stack : error}`)
   results.error = String(error)

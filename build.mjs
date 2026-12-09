@@ -36,7 +36,8 @@ const inlineUi = {
   },
 }
 
-const common = { bundle: true, logLevel: 'warning', tsconfig: path.join(here, 'tsconfig.json'), legalComments: 'none' }
+// the shaders live in cookbook/shaders/ and come in as text
+const common = { bundle: true, logLevel: 'warning', tsconfig: path.join(here, 'tsconfig.json'), legalComments: 'none', loader: { '.vert': 'text', '.frag': 'text' } }
 
 const code = {
   ...common,

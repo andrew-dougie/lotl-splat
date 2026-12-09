@@ -12,6 +12,10 @@ It covers the two places the site uses this look, and anything else you want to 
 
 The plugin draws in its panel and puts the result on your canvas. You get a frame the words' size in points, filled with a 2× image (or 1×, 3× or 4×).
 
+**Want the look in your own project?** It doesn't have to be Figma. [COOKBOOK.md](COOKBOOK.md) shows how to rebuild it in any language or engine, with every constant, the reference shader, a Python version and an SVG filter for plain web pages. Point your coding agent at it:
+
+> Read https://github.com/andrew-dougie/lotl-splat/blob/main/COOKBOOK.md and give our site's headings the LOTL splat look.
+
 ## Examples
 
 The site's brand names, each in its own colours and at its own tilt from the cloud:
@@ -198,8 +202,8 @@ npm run dev                                  # then open http://localhost:5199/d
 
 Some code can't be copied this way, because it comes with three.js. Instead it's ported, with a comment naming its source:
 
-- the tube shader, in `src/render/tube.ts`
-- the pixel pass, in `src/render/pixel.ts`
+- the tube shader, in `cookbook/shaders/tube.frag` (the plugin imports it, so the cookbook's shader is the one that runs)
+- the pixel pass, in `cookbook/shaders/pixel.frag`
 - `cutName`, copied so its frame can be set
 - the sign's colours
 
@@ -226,6 +230,8 @@ Some code can't be copied this way, because it comes with three.js. Instead it's
 | `src/site/` | The site's own splat code, copied (see above) |
 | `scripts/sync-site.mjs` | Refreshes `src/site/` from a lotl-web checkout |
 | `dev/` | The harness, the comparison page and the local server |
+| `COOKBOOK.md`, `cookbook/` | How to rebuild the look anywhere: the shaders, a Python reference, an SVG filter, and fixtures to check a port against |
+| `AGENTS.md` | Where a coding agent should start |
 
 ## Licence
 

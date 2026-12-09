@@ -2,3 +2,5 @@ node_modules
 dist
 dev/out
 .DS_Store
+cookbook/reference/out
+__pycache__

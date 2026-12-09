@@ -11,6 +11,7 @@
  * unless asked for.
  */
 
+import FRAGMENT from '../../cookbook/shaders/pixel.frag'
 import { begin, canvasTexture, fullQuad, getGl, IDENTITY, program, QUAD_VERTEX, snapshot, uniforms } from './gl'
 
 /** PixelPresentation.ts PIXEL_PROFILE */
@@ -40,47 +41,6 @@ export interface PixelLook {
 
 export const PIXEL_LAB: PixelLook = { on: false, size: 2, steps: 48, dither: 0.22, vignette: 1, scanlines: 1 }
 
-const p = PIXEL_PROFILE
-const FRAGMENT = /* glsl */ `#version 300 es
-precision highp float;
-in vec2 vUv;
-out vec4 outColor;
-uniform sampler2D tScene;
-uniform vec2 uBuffer;
-uniform float uDpr;
-uniform float uSteps;
-uniform float uDither;
-uniform float uVignette;
-uniform float uScan;
-
-// three.js colorspace_pars_fragment
-vec4 sRGBTransferEOTF( in vec4 value ) {
-  return vec4( mix( pow( value.rgb * 0.9478672986 + vec3( 0.0521327014 ), vec3( 2.4 ) ), value.rgb * 0.0773993808, vec3( lessThanEqual( value.rgb, vec3( 0.04045 ) ) ) ), value.a );
-}
-vec4 sRGBTransferOETF( in vec4 value ) {
-  return vec4( mix( pow( value.rgb, vec3( 0.41666 ) ) * 1.055 - vec3( 0.055 ), value.rgb * 12.92, vec3( lessThanEqual( value.rgb, vec3( 0.0031308 ) ) ) ), value.a );
-}
-
-void main() {
-  // every effect is evaluated once per BUFFER pixel, so the pattern and
-  // the vignette's steps stay as chunky as the scene itself
-  vec2 cell = floor(vUv * uBuffer);
-  vec2 uv = (cell + .5) / uBuffer;
-  vec4 src = texture(tScene, uv); // straight alpha, sRGB, as the canvas had it
-  vec3 s = src.rgb;
-  vec3 c = sRGBTransferEOTF(vec4(s, 1.)).rgb;
-  float d = mod(cell.x + mod(cell.y, 2.) * 2., 4.) / 4. - .375;
-  vec2 q = uv - .5;
-  float vig = 1. - smoothstep(${p.vignetteInner}, ${p.vignetteOuter}, length(q * vec2(${p.vignetteAspect}, 1.)));
-  c *= mix(mix(1., ${p.vignetteMinimum}, uVignette), 1., vig);
-  vec3 o = sRGBTransferOETF(vec4(c, 1.)).rgb;
-  // quantize AFTER the sRGB encode: in linear the dark tones band differently
-  o = floor(max(o, vec3(0.)) * uSteps + d * uDither) / uSteps;
-  float line = step(2., mod(gl_FragCoord.y / uDpr, 3.));
-  o = mix(o, vec3(.043, .063, .094), line * ${p.scanlineOpacity} * uScan);
-  outColor = vec4(o * src.a, src.a);
-}
-`
 
 /** The picture through the lab's pixel pass, at its own size (`scale` device px a CSS px). */
 export function renderPixel(source: HTMLCanvasElement, look: PixelLook, scale: number): HTMLCanvasElement {

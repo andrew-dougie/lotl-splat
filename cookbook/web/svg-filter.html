@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>LOTL Splat: the tube as an SVG filter</title>
+<!--
+  The neon tube as a plain SVG filter, for web pages with no WebGL: put
+  filter: url(#lotl-tube) on any element (text, an <img>, an <svg> logo).
+  It's an approximation of cookbook/shaders/tube.frag (see COOKBOOK.md,
+  "No shaders: an SVG filter"): Gaussian blurs in place of the mip levels,
+  feTurbulence for the row noise, and a striped feImage for the scan lines.
+  Filter units are CSS px, and a film pixel is a CSS pixel, as on the site.
+
+  The page below puts the site's own ANDREW letters through it next to the
+  plugin's render of the same letters (cookbook/reference/fixtures), at the
+  sign's size (135 CSS px letters).
+-->
+<style>
+  body { margin: 24px; font: 13px/1.4 -apple-system, sans-serif; background: #fff; color: #222; }
+  .row { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+  figure { margin: 0; }
+  figcaption { margin-top: 6px; color: #555; }
+  .tube { filter: url(#lotl-tube); }
+  h1 { font: 900 64px/1 -apple-system, BlinkMacSystemFont, sans-serif; color: #be7342; letter-spacing: -0.01em; margin: 24px 0; }
+</style>
+</head>
+<body>
+
+<!-- the filter: copy this <svg> into your page once -->
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <filter id="lotl-tube" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+    <!-- the fuzz: each row pushed sideways up to half a px, smooth down the rows
+         (noise that changes only vertically, its green held at 0.5 so nothing moves up or down) -->
+    <feTurbulence type="fractalNoise" baseFrequency="0 0.1" numOctaves="1" seed="3" result="noise" />
+    <feColorMatrix in="noise" type="matrix" values="1 0 0 0 0  0 0 0 0 0.5  0 0 0 0 0  0 0 0 0 1" result="rows" />
+    <feDisplacementMap in="SourceGraphic" in2="rows" scale="1" xChannelSelector="R" yChannelSelector="G" result="fuzz" />
+    <!-- softened a touch across (0.5 / 0.25 / 0.25 taps 1.2 px apart) -->
+    <feGaussianBlur in="fuzz" stdDeviation="0.85 0" result="soft" />
+    <!-- the fringe under them: red 2.5 px to the left at 20%, cyan 2.5 px to the right at 22% -->
+    <feGaussianBlur in="fuzz" stdDeviation="0.72" result="fringeSoft" />
+    <feOffset in="fringeSoft" dx="-2.5" result="redAt" />
+    <feFlood flood-color="rgb(255, 40, 90)" flood-opacity="0.2" />
+    <feComposite in2="redAt" operator="in" result="red" />
+    <feOffset in="fringeSoft" dx="2.5" result="cyanAt" />
+    <feFlood flood-color="rgb(0, 190, 255)" flood-opacity="0.22" />
+    <feComposite in2="cyanAt" operator="in" result="cyan" />
+    <feMerge result="fringed">
+      <feMergeNode in="cyan" />
+      <feMergeNode in="red" />
+      <feMergeNode in="soft" />
+    </feMerge>
+    <!-- the scan lines: every 6 px a band from 3.6 px to 6 px with 68% left,
+         cut into the letters (not their light), and the letters 86% opaque -->
+    <feImage width="6" height="6" preserveAspectRatio="none" result="stripe"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Crect width='6' height='3.6' fill='%23fff' fill-opacity='0.86'/%3E%3Crect y='3.6' width='6' height='2.4' fill='%23fff' fill-opacity='0.585'/%3E%3C/svg%3E" />
+    <feTile in="stripe" result="stripes" />
+    <feComposite in="fringed" in2="stripes" operator="in" result="tube" />
+    <!-- their light: close in (sigma ~5 px) at 14%, further out (~13.5 px) at 5% -->
+    <feGaussianBlur in="fuzz" stdDeviation="4.95" result="nearBlur" />
+    <feComponentTransfer in="nearBlur" result="near"><feFuncA type="linear" slope="0.14" /></feComponentTransfer>
+    <feGaussianBlur in="fuzz" stdDeviation="13.5" result="farBlur" />
+    <feComponentTransfer in="farBlur" result="far"><feFuncA type="linear" slope="0.05" /></feComponentTransfer>
+    <feMerge>
+      <feMergeNode in="far" />
+      <feMergeNode in="near" />
+      <feMergeNode in="tube" />
+    </feMerge>
+  </filter>
+</svg>
+
+<div class="row">
+  <figure>
+    <img class="tube" id="mine" src="../reference/fixtures/letters-andrew.png" width="292.4" height="194.1" alt="ANDREW through the SVG filter" />
+    <figcaption>The SVG filter, on the site's ANDREW letters</figcaption>
+  </figure>
+  <figure>
+    <img id="theirs" src="../reference/fixtures/tube-andrew-site.png" width="293" height="195" alt="ANDREW through the plugin's tube" />
+    <figcaption>The plugin's tube (the reference)</figcaption>
+  </figure>
+</div>
+
+<h1 class="tube">ANY TEXT, TOO</h1>
+</body>
+</html>
